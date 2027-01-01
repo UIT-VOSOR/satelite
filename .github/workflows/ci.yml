@@ -1,0 +1,76 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [dev, master]
+
+permissions:
+  contents: read
+
+env:
+  # Giữ khớp với image uv trong Dockerfile
+  UV_VERSION: "0.14.0"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv sync --locked
+      # Runner có sẵn Docker cho test_database.py (Testcontainers)
+      - run: uv run --no-sync pytest
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Chỉ kiểm tra image build và khởi động được; Railway tự build lại khi triển khai
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: satelite:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Kiểm tra health của container
+        run: |
+          docker run -d --name satelite -p 8000:8000 \
+            -e INTERNAL_TOKEN=ci -e DATABASE_URL=postgresql://vosor_ai@127.0.0.1:1/none satelite:ci
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors \
+            http://127.0.0.1:8000/internal/health || { docker logs satelite; exit 1; }
+
+  deploy:
+    needs: [lint, test, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Không hủy lần triển khai đang chạy, vì có thể đang chạy migration
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npm install --global @railway/cli@5.91.2
+      # Không dùng --ci: cờ đó thoát khi build xong, bỏ sót lỗi migration và health check
+      - run: railway up --service ai-service
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}

@@ -1,0 +1,9 @@
+# Chỉ gửi những gì Dockerfile cần, để secret và file tạm không lọt vào image
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src
+!migrations
+**/__pycache__
+**/*.py[oc]
