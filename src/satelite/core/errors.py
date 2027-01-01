@@ -1,12 +1,16 @@
 """Lỗi trả về dạng `application/problem+json`, cùng cấu trúc với Backend (RFC 9457)."""
 
+import logging
 from collections.abc import Mapping, Sequence
 from http import HTTPStatus
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg import OperationalError
 from starlette.exceptions import HTTPException
+
+logger = logging.getLogger(__name__)
 
 
 class ProblemResponse(JSONResponse):
@@ -39,6 +43,7 @@ def problem(
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _handle_validation)
     app.add_exception_handler(HTTPException, _handle_http)
+    app.add_exception_handler(OperationalError, _handle_database)
 
 
 async def _handle_validation(request: Request, exc: RequestValidationError) -> ProblemResponse:
@@ -51,6 +56,12 @@ async def _handle_validation(request: Request, exc: RequestValidationError) -> P
 
 async def _handle_http(request: Request, exc: HTTPException) -> ProblemResponse:
     return problem(exc.status_code, str(exc.detail), request.url.path, headers=exc.headers)
+
+
+async def _handle_database(request: Request, exc: OperationalError) -> ProblemResponse:
+    """Mất kết nối hoặc hết kết nối trong pool."""
+    logger.error("Không truy cập được cơ sở dữ liệu", exc_info=exc)
+    return problem(503, "Dịch vụ tạm thời không khả dụng, vui lòng thử lại sau", request.url.path)
 
 
 def _field_path(loc: Sequence[str | int]) -> str:

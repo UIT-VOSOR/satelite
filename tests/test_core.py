@@ -108,4 +108,4 @@ def test_settings_require_internal_token(monkeypatch, value):
     if value is not None:
         monkeypatch.setenv("INTERNAL_TOKEN", value)
     with pytest.raises(ValidationError):
-        Settings(_env_file=None)
+        Settings(_env_file=None, database_url="x")

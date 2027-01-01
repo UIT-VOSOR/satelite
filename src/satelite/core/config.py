@@ -41,5 +41,6 @@ class Settings(BaseSettings):
     )
 
     internal_token: SecretStr = Field(min_length=1)
+    database_url: SecretStr = Field(min_length=1)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     recommendation: RecommendationSettings = RecommendationSettings()

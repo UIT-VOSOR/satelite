@@ -206,7 +206,7 @@ def test_settings_from_environment(monkeypatch):
     monkeypatch.setenv("RECOMMENDATION__ALGORITHM_VERSION", "content-2")
     monkeypatch.setenv("RECOMMENDATION__FIELD_WEIGHT", "0.5")
     monkeypatch.setenv("RECOMMENDATION__BUDGET_WEIGHT", "0.15")
-    settings = Settings(_env_file=None, internal_token="x").recommendation
+    settings = Settings(_env_file=None, internal_token="x", database_url="x").recommendation
     assert settings.algorithm_version == "content-2"
     assert (settings.field_weight, settings.budget_weight, settings.text_weight) == (0.5, 0.15, 0.2)
 

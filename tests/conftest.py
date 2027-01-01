@@ -11,6 +11,8 @@ from satelite.core.logging import JsonFormatter
 from satelite.main import create_app
 
 TOKEN = "test-internal-token"
+# Không có gì lắng nghe ở đây: test không cần DB sẽ không vô tình chạm vào DB dev
+UNREACHABLE_DB = "postgresql://vosor_ai@127.0.0.1:1/none"
 REQUEST_ID = "7d4cfb0a-3a53-4c0e-9a57-0d3f1f0f6b11"
 
 
@@ -24,7 +26,7 @@ class Payload(BaseModel):
 
 @pytest.fixture
 def app() -> FastAPI:
-    app = create_app(Settings(_env_file=None, internal_token=TOKEN))
+    app = create_app(Settings(_env_file=None, internal_token=TOKEN, database_url=UNREACHABLE_DB))
 
     @app.post("/internal/v1/echo")
     async def echo(payload: Payload) -> Payload:
